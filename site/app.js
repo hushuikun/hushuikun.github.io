@@ -863,6 +863,12 @@ function selectTab(selectedTab, updateHash = true) {
     panels[index].hidden = !active;
   });
   if (selectedTab.id === "stats-tab" && !statsRendered) renderStats();
+  if (selectedTab.id === "game-tab") {
+    const gameFrame = document.querySelector(".game-frame");
+    if (gameFrame && gameFrame.getAttribute("src") === null && gameFrame.dataset.src) {
+      gameFrame.src = gameFrame.dataset.src;
+    }
+  }
   if (updateHash) {
     const panel = selectedTab.getAttribute("aria-controls");
     history.replaceState(null, "", `#${panel.replace("-panel", "")}`);
