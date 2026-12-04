@@ -493,6 +493,12 @@ figure {
   overflow-wrap: anywhere;
 }
 
+.memory-text a,
+.dialog-text a {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
 .memory-text:first-child {
   margin-top: 0;
 }

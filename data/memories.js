@@ -1,5 +1,12 @@
 window.MEMORIES = [
   {
+    date: "2026-12-03",
+    tags: ["折腾"],
+    image: "/assets/2026-12-03-cyber-plants.webp",
+    alt: "Cyber Plants 桌面截图，窗前木桌上摆着一盆绿植",
+    text: "用AI做了一个在桌面养绿植的玩意，https://github.com/hushuikun/cyber-plants。",
+  },
+  {
     date: "2026-11-30",
     tags: ["女儿", "心情"],
     text: "晚上回到家，女儿还是缠着要我给她开电视，没有很怕我的样子，希望她把昨天的事忘光吧。",

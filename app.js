@@ -174,7 +174,7 @@ function openMemory(memory, startIndex = 0) {
   dialogLocation.textContent = memory.location || "";
   dialogLocation.hidden = !memory.location;
   dialogTitle.textContent = memory.title || (imgs.length ? "照片" : "那天的记录");
-  dialogText.textContent = memory.text || "";
+  renderMemoryText(dialogText, memory.text || "");
   dialogText.hidden = !memory.text;
   dialog.showModal();
   dialogImageWrap.scrollLeft = initialIndex * dialogImageWrap.clientWidth;
@@ -327,6 +327,26 @@ function appendHighlighted(element, text, query) {
   if (cursor < text.length) element.append(document.createTextNode(text.slice(cursor)));
 }
 
+function renderMemoryText(element, text, query = "") {
+  const content = document.createDocumentFragment();
+  let cursor = 0;
+  const urls = /https?:\/\/[^\s<>"'，。！？；、（）《》]+/g;
+  for (const { 0: url, index } of text.matchAll(urls)) {
+    const before = document.createDocumentFragment();
+    appendHighlighted(before, text.slice(cursor, index), query);
+    content.append(before);
+    const link = make("a");
+    link.href = url;
+    appendHighlighted(link, url, query);
+    content.append(link);
+    cursor = index + url.length;
+  }
+  const after = document.createDocumentFragment();
+  appendHighlighted(after, text.slice(cursor), query);
+  content.append(after);
+  element.replaceChildren(content);
+}
+
 /* ---------------------------------------------------------------- timeline */
 
 function createMemory(memory, index) {
@@ -420,7 +440,7 @@ function createMemory(memory, index) {
   }
   if (memory.text) {
     const text = make("p", "memory-text");
-    appendHighlighted(text, memory.text, state.query);
+    renderMemoryText(text, memory.text, state.query);
     copy.append(text);
   }
   if (memory.location) copy.append(make("p", "memory-location", memory.location));
