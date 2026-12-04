@@ -1,13 +1,13 @@
 {
-  "updated": "2026-12-04T16:58:47Z",
+  "updated": "2026-12-04T23:54:36Z",
   "total": 224,
   "online": 0,
   "today": {
-    "hits": 3,
-    "visitors": 2
+    "hits": 0,
+    "visitors": 0
   },
   "yesterday": {
-    "hits": 41,
-    "visitors": 5
+    "hits": 3,
+    "visitors": 2
   }
 }
