@@ -104,6 +104,11 @@ body.host{--top:calc(env(safe-area-inset-top,0px) + 54px)}
 #mb{width:100%;min-height:44px}
 #rkl{max-height:36vh}
 #rk button{font-size:14px}
+#rkBest{margin:12px auto 6px;padding:9px;border-radius:12px;background:#e3f3ec;color:#205b55;font-size:14px;font-weight:700}
+#rkBest:empty,#rkm:empty{display:none}
+#rkm{margin:14px auto;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+#rkRetry{background:#176858;color:white}
+#rk #rkclr{display:block;margin:8px auto 0;background:none;border:0;color:#526578;font-weight:500;font-size:12px;text-decoration:underline}
 #hint.danger{background:#9d3548;color:white}
 #msg.on>div{animation:pop .28s ease-out}
 #msg.on strong{animation:shine .5s ease-out}
@@ -171,7 +176,7 @@ body.host #sel,body.host #rk,body.host #msg{padding-top:calc(env(safe-area-inset
   <div id="badges"></div>
   <div class="row"><button id="skin"></button><button id="sc">Close</button></div>
 </div></div>
-<div id="rk"><div class="glass"><h2 id="rkt"></h2><p id="rkme"></p><ol id="rkl"></ol><p id="rkm"></p><p id="rks"></p><div id="rkn" hidden><input id="rkin" maxlength="16" placeholder="Your name" autocomplete="nickname"><button id="rkok">Save</button></div><small id="rksmall">Inside the Kilimall app only your Kilimall nickname is shown; elsewhere, the name you type is shown.</small><button id="rkj" hidden>Join with Kilimall</button> <button id="rkc">Close</button><br><button id="rkclr">Clear my info</button></div></div>
+<div id="rk"><div class="glass"><h2 id="rkt"></h2><p id="rkme"></p><p id="rkBest"></p><ol id="rkl"></ol><p id="rkm" role="status"></p><p id="rks"></p><div id="rkn" hidden><input id="rkin" maxlength="16" placeholder="Your name" autocomplete="nickname"><button id="rkok">Save</button></div><small id="rksmall">Inside the Kilimall app only your Kilimall nickname is shown; elsewhere, the name you type is shown.</small><button id="rkj" hidden>Join with Kilimall</button> <button id="rkRetry" hidden>Retry</button> <button id="rkc">Close</button><button id="rkclr">Clear my info</button></div></div>
 
 <!-- three.js r128: use assets/three.min.js when present (works offline), otherwise fall back to the CDN -->
 <script src="assets/three.min.js"></script>
@@ -570,7 +575,8 @@ $('bu').onclick=undo;
 $('bl').onclick=$('ml').onclick=()=>openSel();
 $('sc').onclick=()=>$('sel').classList.remove('on');
 $('mr').onclick=$('brk').onclick=()=>{showMenu(false);openRank()};
-$('rkc').onclick=()=>$('rk').classList.remove('on');
+$('rkc').onclick=()=>{rankRequest++;$('rk').classList.remove('on')};
+$('rkRetry').onclick=()=>openRank(rkLevel,true);
 let clrT=null;
 $('rkclr').onclick=()=>{
  const b=$('rkclr');
@@ -644,7 +650,7 @@ addEventListener('keydown',e=>{
   return;
  }
  if(selOn()){
-  if(k==='escape')($('rk').classList.contains('on')?$('rk'):$('sel')).classList.remove('on');
+  if(k==='escape'){if($('rk').classList.contains('on'))$('rkc').click();else $('sel').classList.remove('on')}
   return;
  }
  if(won&&k!=='enter'&&k!=='r'&&k!=='l')return;
@@ -854,11 +860,12 @@ async function sb(path,opt={}){
  const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);
  try{
   const r=await fetch(SB_URL+'/rest/v1/'+path,{...opt,signal:c.signal,headers:{apikey:SB_KEY,'Content-Type':'application/json',...(opt.headers||{})}});
-  if(!r.ok)throw new Error('HTTP '+r.status);
+  if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{status:r.status});
   return opt.method==='POST'?null:await r.json();
  }finally{clearTimeout(t)}
 }
 async function submitScore(level,steps,pushes){
+ if(isOffline())return false;
  const n=await getNick();if(!n)return false;
  try{await sb('scores',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({level,nickname:n,steps,pushes,device:deviceId()})});return true}catch(e){return false}
 }
@@ -887,20 +894,61 @@ function whitelistHint(){
   return(rt.network&&rt.network.enforceApiWhitelist)?' Add '+SB_URL+' to this app\u2019s API whitelist.':' (this domain is not in the app\u2019s API whitelist)';
  }catch(e){return''}
 }
+function isOffline(){return typeof navigator!=='undefined'&&navigator.onLine===false}
+function showBest(id){
+ const best=save.records[id];
+ $('rkBest').textContent=best?'Personal best · '+best.steps+' steps'+
+  (best.pushes===99999?'':' · '+best.pushes+' pushes')+
+  (nick&&save.pending[id]?' · Upload pending':''):'';
+}
+function rankError(e){
+ if(isOffline())return 'You’re offline. Reconnect and tap Retry.';
+ if(e.name==='AbortError')return 'The ranking server took too long. Try again.';
+ if(e.status)return 'Ranking unavailable (HTTP '+e.status+').';
+ if(e.name==='SyntaxError')return 'The ranking server returned an invalid response.';
+ return 'Couldn’t reach the ranking server. Check your connection and tap Retry.'+whitelistHint();
+}
+// Only reads are safe to repeat automatically. A lost POST response may still mean success.
+async function readRanking(id,request){
+ const path='best_scores?select=nickname,steps,pushes&level=eq.'+id+'&order=steps.asc,pushes.asc,created_at.asc&limit=20';
+ for(let attempt=0;attempt<2;attempt++){
+  if(request!==rankRequest)return;
+  if(isOffline())throw new Error('Offline');
+  try{
+   const rows=await sb(path,{cache:'no-store'});
+   if(!Array.isArray(rows))throw new SyntaxError();
+   return rows;
+  }catch(e){
+   const transient=e.name==='TypeError'||e.name==='AbortError'||e.status===408||e.status>=500;
+   if(attempt||!transient||isOffline()||request!==rankRequest)throw e;
+   $('rkm').textContent='Connection interrupted. Retrying…';
+   await new Promise(resolve=>setTimeout(resolve,550));
+  }
+ }
+}
 async function openRank(i=lvl,keep=false){
  stopRep();const request=++rankRequest,current=puzzle;
  rkLevel=i;const L=current.id,list=$('rkl'),msg=$('rkm'),join=$('rkj');if(!keep)$('rks').textContent='';
+ $('rkRetry').hidden=true;showBest(L);
  $('rkt').textContent=(daily?'Daily '+new Date(daily.day*86400000).toISOString().slice(5,10):'Sector '+(i+1))+' ranking';list.textContent='';msg.textContent='Loading…';join.hidden=true;$('rk').classList.add('on');
  if(!nick&&!keep){ // pick up a saved name or an existing Kilimall grant silently, so a returning player is recognized immediately — never prompts
   if(inKilimall())await getKiliNick(true).catch(()=>{});
   else{const m=manualName();if(m){nick=m;nickSrc='manual'}}
  }
+ if(request!==rankRequest)return;
  $('rkme').innerHTML=nick?'Playing as <b>'+String(nick).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))+'</b>'+(nickSrc==='kilimall'?' (Kilimall)':''):'';
  try{await subP}catch(e){}
  if(request!==rankRequest)return;
- if(save.pending[L]&&nick){const p=save.pending[L];await submitIfBest(L,p.steps,p.pushes,current.path)}
+ if(save.pending[L]&&nick&&!isOffline()){
+  const p=save.pending[L];
+  subP=submitIfBest(L,p.steps,p.pushes,current.path);
+  await subP;
+  if(request!==rankRequest)return;
+ }
+ showBest(L);
+ $('rkRetry').hidden=!(nick&&save.pending[L]);
  try{
-  const rows=await sb('best_scores?select=nickname,steps,pushes&level=eq.'+L+'&order=steps.asc,pushes.asc,created_at.asc&limit=20');
+  const rows=await readRanking(L,request);
   if(request!==rankRequest)return;
   msg.textContent=rows.length?'':'No scores yet. Be the first!';
   rows.forEach((r,k)=>{
@@ -911,8 +959,8 @@ async function openRank(i=lvl,keep=false){
   });
  }catch(e){
   if(request!==rankRequest)return;
-  const m=String((e&&e.message)||e);
-  msg.textContent=/Failed to fetch|NetworkError|Load failed/i.test(m)?'Could not connect to the ranking server (blocked or offline).'+whitelistHint():'Ranking is unavailable ('+m.slice(0,60)+').';
+  msg.textContent=rankError(e);
+  $('rkRetry').hidden=false;
  }
  const inApp=inKilimall(),man=manualName();
  // the typed-name box only appears when there is no name yet, or the player tapped "change" —
