@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19T21:15:02Z",
+  "updated": "2026-12-19T23:53:25Z",
   "total": 236,
   "online": 0,
   "today": {
@@ -7,7 +7,7 @@
     "visitors": 0
   },
   "yesterday": {
-    "hits": 1,
-    "visitors": 1
+    "hits": 0,
+    "visitors": 0
   }
 }
