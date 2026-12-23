@@ -886,6 +886,15 @@ function selectTab(selectedTab, updateHash = true) {
   if (selectedTab.id === "game-tab") {
     const gameFrame = document.querySelector(".game-frame");
     if (gameFrame && gameFrame.getAttribute("src") === null && gameFrame.dataset.src) {
+      gameFrame.addEventListener("load", () => {
+        const page = gameFrame.contentDocument;
+        const main = page?.querySelector("main");
+        if (!main || !window.ResizeObserver) return;
+        page.body.classList.add("embedded");
+        new ResizeObserver(() => {
+          if (main.offsetHeight) gameFrame.style.height = main.offsetHeight + "px";
+        }).observe(main);
+      }, { once: true });
       gameFrame.src = gameFrame.dataset.src;
     }
   }
